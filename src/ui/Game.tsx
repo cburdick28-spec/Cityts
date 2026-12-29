@@ -56,7 +56,7 @@ export default function Game() {
     {started && s.phase !== "ending" && <div className="absolute inset-0 overflow-hidden pointer-events-none" aria-label="Districts">{DIDS.map(d => <button key={d} ref={e => { tags.current[d] = e; }} className="tag flex items-center gap-1.5 rounded bg-white/95 pl-1.5 pr-2 py-1 text-[13px] font-bold shadow-sm" onClick={() => city.current?.focus(d)} aria-label={`${DISTRICTS[d].name}, trust ${Math.round(s.districts[d].trust)}`}>
       <span className="grid place-items-center rounded-sm text-white tabular-nums min-w-6 h-5 text-[12px]" style={{ background: tone(s.districts[d].trust) }}>{Math.round(s.districts[d].trust)}</span>{DISTRICTS[d].name}</button>)}</div>}
     {started && s.phase !== "ending" && <Hud s={s} mute={mute} setMute={setMute} />}
-    {!started ? <Title saved={saved} go={begin} at={panel} /> : s.phase === "ending" ? <Ending s={s} again={() => { store(null); begin(newGame()); }} /> :
+    {!started ? <Title saved={saved} go={begin} at={panel} /> : s.phase === "ending" ? <Ending at={panel} s={s} again={() => { store(null); begin(newGame()); }} /> :
       <section ref={panel} className="panel" aria-live="polite">
         {s.phase === "promises" && <Promises key={s.stats.elections} s={s} go={go} />}
         {s.phase === "desk" && top && <Desk key={top.uid} s={s} go={go} />}
@@ -79,10 +79,10 @@ function Title({ saved, go, at }: { saved: State | null; go: (s: State) => void;
 function Hud({ s, mute, setMute }: { s: State; mute: boolean; setMute: (b: boolean) => void }) {
   const c = caseStrength(s);
   return <header className="absolute top-0 left-0 right-0 min-[860px]:left-[436px] p-2 min-[860px]:p-4 pointer-events-none" style={{ paddingTop: "max(8px, env(safe-area-inset-top))" }}>
-    <div className="pointer-events-auto flex flex-wrap items-stretch gap-x-4 gap-y-1 rounded-lg bg-ink text-white px-3 py-2 min-[860px]:w-fit min-[860px]:gap-x-7 min-[860px]:px-5">
+    <div className="pointer-events-auto flex items-stretch gap-x-3 rounded-lg bg-ink text-white px-3 py-2 min-[860px]:w-fit min-[860px]:gap-x-7 min-[860px]:px-5">
       <Stat k={monthName(s.month).split(" · ")[1]} v={monthName(s.month).split(" · ")[0]} /><Stat k="City budget" v={money(s.budget)} warn={s.budget < 0} /><Stat k="Offshore" v={money(s.offshore)} gold />
-      <div className="flex-1 min-w-20 min-[860px]:w-36"><div className="text-[12px] text-white/75">Case {c}/{CASE_MAX}</div><div className="mt-1.5 h-2.5 rounded-sm bg-white/20 overflow-hidden" role="meter" aria-label="Case against you" aria-valuenow={c} aria-valuemax={CASE_MAX}><div className="h-full bg-[#ff5a4f] transition-[width] duration-500" style={{ width: `${c}%` }} /></div></div>
-      <button className="text-[12px] font-bold underline underline-offset-2 text-white/80 px-1 min-h-8" onClick={() => setMute(!mute)}>{mute ? "Sound on" : "Mute"}</button>
+      <div className="flex-1 min-w-14 min-[860px]:w-36"><div className="text-[12px] text-white/75 whitespace-nowrap">Case {c}%</div><div className="mt-1.5 h-2.5 rounded-sm bg-white/20 overflow-hidden" role="meter" aria-label="Case against you" aria-valuenow={c} aria-valuemax={CASE_MAX}><div className="h-full bg-[#ff5a4f] transition-[width] duration-500" style={{ width: `${c}%` }} /></div></div>
+      <button className="text-[12px] font-bold underline underline-offset-2 text-white/80 px-1 min-h-8" onClick={() => setMute(!mute)}>{mute ? "Unmute" : "Mute"}</button>
     </div></header>;
 }
 const Stat = ({ k, v, gold, warn }: { k: string; v: string; gold?: boolean; warn?: boolean }) => <div><div className="text-[12px] text-white/75 leading-tight">{k}</div><div className={`font-extrabold tabular-nums text-[17px] leading-tight ${gold ? "text-brass" : warn ? "text-[#ff8a80]" : ""}`}>{v}</div></div>;
@@ -153,8 +153,8 @@ function Election({ s, go }: { s: State; go: Do }) {
     <div className="foot"><button className="btn btn-brass w-full" onClick={() => done ? go({ t: "closeElection" }) : setN(v.length)}>{!done ? "Skip the count" : won > 3 ? "Give the speech" : "Face the music"}</button></div></>;
 }
 
-function Ending({ s, again }: { s: State; again: () => void }) {
+function Ending({ s, again, at }: { s: State; again: () => void; at: React.RefObject<HTMLDivElement | null> }) {
   const e = ENDINGS[s.ending!], bad = ["prison", "nobody", "broke"].includes(s.ending!);
   const rows: [string, string | number][] = [["Taken in total", money(s.stats.taken)], ["Still offshore", money(s.offshore)], ["Dirty deals", s.stats.dirty], ["Blocks rebuilt", s.stats.built], ["Things that fell down", s.stats.collapses], ["Months in office", s.month]];
-  return <div className="absolute inset-0 flex flex-col justify-end min-[860px]:justify-center"><div className={`text-white p-6 pb-10 min-[860px]:p-12 min-[860px]:h-full min-[860px]:w-[480px] flex flex-col justify-center rise ${bad ? "bg-[#7d1b17]" : "bg-baize"}`}><h1 className="font-slab text-brass text-[clamp(38px,11vw,60px)] leading-none">{e.title}</h1><p className="mt-4 text-[17px] leading-relaxed">{e.body}</p><dl className="mt-5 grid grid-cols-2 gap-x-6 gap-y-2">{rows.map(([k, v]) => <div key={k} className="flex justify-between border-b border-white/30 pb-1 text-[15px]"><dt>{k}</dt><dd className="font-extrabold tabular-nums">{v}</dd></div>)}</dl><button className="btn btn-brass mt-6 self-start" onClick={again}>Run again</button></div></div>;
+  return <div className="absolute inset-0 flex flex-col justify-end min-[860px]:justify-center"><div ref={at} className={`text-white p-6 pb-10 min-[860px]:p-12 min-[860px]:h-full min-[860px]:w-[480px] flex flex-col justify-center rise ${bad ? "bg-[#7d1b17]" : "bg-baize"}`}><h1 className="font-slab text-brass text-[clamp(38px,11vw,60px)] leading-none">{e.title}</h1><p className="mt-4 text-[17px] leading-relaxed">{e.body}</p><dl className="mt-5 grid gap-y-2">{rows.map(([k, v]) => <div key={k} className="flex justify-between border-b border-white/30 pb-1 text-[15px]"><dt>{k}</dt><dd className="font-extrabold tabular-nums">{v}</dd></div>)}</dl><button className="btn btn-brass mt-6 self-start" onClick={again}>Run again</button></div></div>;
 }

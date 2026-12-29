@@ -29,7 +29,7 @@ export class CityView {
 
   constructor(private el: HTMLElement) {
     const r = this.r = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
-    r.setPixelRatio(Math.min(devicePixelRatio, 1.75)); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; r.shadowMap.autoUpdate = false;
+    r.setPixelRatio(Math.min(devicePixelRatio, 1.75)); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; // autoUpdate stays on: skipping frames leaves stale shadow samplers and blanks the scene
     r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.02; r.domElement.style.cssText = "display:block;width:100%;height:100%;touch-action:none"; r.domElement.setAttribute("aria-label", "3D view of Port Lenient"); el.appendChild(r.domElement);
     this.sky();
     const s = this.sun; s.position.set(-70, 110, 75); s.castShadow = true; s.shadow.mapSize.set(2048, 2048); s.shadow.bias = -.0006; s.shadow.normalBias = .35; Object.assign(s.shadow.camera, { left: -95, right: 95, top: 95, bottom: -95, near: 20, far: 300 });
@@ -110,17 +110,16 @@ export class CityView {
 
   /* ---------- reflect the game ---------- */
   sync(s: State) {
-    let dirty = false;
-    const wearOf = (d: DistrictId) => { const c = s.districts[d].cond; return c < 22 ? .42 : c < 34 ? .26 : c < 44 ? .12 : 0; };
+        const wearOf = (d: DistrictId) => { const c = s.districts[d].cond; return c < 22 ? .42 : c < 34 ? .26 : c < 44 ? .12 : 0; };
     s.city.lots.forEach((l, i) => {
-      const w = wearOf(l.district), what = `${l.kind}${+l.styled}${+!!l.billboard}`, key = what + w, v = this.lots[i]; if (v?.key === key) return; dirty = true;
+      const w = wearOf(l.district), what = `${l.kind}${+l.styled}${+!!l.billboard}`, key = what + w, v = this.lots[i]; if (v?.key === key) return;
       const [x, z] = lotPos(i), P = buildLot(l, x, z, w), g = new THREE.Group(); for (const [q, m] of [[P.m, this.mPaint], [P.g, this.mGlass], [P.e, this.mGlow]] as const) if (!q.empty) { const mesh = new THREE.Mesh(q.build(), m); mesh.castShadow = m !== this.mGlow; mesh.receiveShadow = true; g.add(mesh); }
       g.position.set(x, .05, z); this.scene.add(g);
       const only = !v || this.first || v.key.startsWith(what) || this.still;
       if (v?.old) this.free(v.old); if (v && only) this.free(v.group);
       this.lots[i] = { key, group: g, t: only ? 1 : 0, old: only ? undefined : v?.group }; if (!only) { g.scale.y = .001; g.visible = false; this.puff(x, z); }
     });
-    if (this.bridgeKey !== s.city.bridge) { if (this.bridgeKey) this.puff(riverX(32), 32); this.bridgeKey = s.city.bridge; this.bridge.children.forEach(c => (c as THREE.Mesh).geometry.dispose()); this.bridge.clear(); this.bridge.add(this.bridgeMesh(s.city.bridge, 32)); dirty = true; }
+    if (this.bridgeKey !== s.city.bridge) { if (this.bridgeKey) this.puff(riverX(32), 32); this.bridgeKey = s.city.bridge; this.bridge.children.forEach(c => (c as THREE.Mesh).geometry.dispose()); this.bridge.clear(); this.bridge.add(this.bridgeMesh(s.city.bridge, 32)); }
     this.riverTo.set(s.city.river === "sludge" ? "#7fd13b" : "#3d9fd0"); this.bins.visible = s.city.strike;
     this.smokeAt = s.city.lots.filter(l => l.kind === "incinerator").map(l => lotPos(l.id)); this.smoke.count = this.smokeAt.length ? 40 : 0;
     const smog = this.smokeAt.length > 0; (this.scene.background as THREE.Color).set(smog ? "#cfd6b4" : "#bfe4f2"); (this.scene.fog as THREE.Fog).color.set(smog ? "#cfd6b4" : "#bfe4f2"); (this.scene.fog as THREE.Fog).near = smog ? 230 : 330; this.sun.intensity = smog ? 2.4 : 3.1;
@@ -129,7 +128,7 @@ export class CityView {
     this.crowdP = []; const o = new THREE.Object3D(); let n = 0, k = 0;
     for (const d of DIDS) { const t = s.districts[d].trust; if (t >= 36) continue; const N = Math.min(60, Math.round((38 - t) * 2.2)), [cx, cz] = CENTER[d]; for (let i = 0; i < N && n < 260; i++) { const z = cz + (rand(n * 3 + 1) - .5) * 25, x = riverX(z) + Math.sign(cx) * (HW + 3.4 + rand(n * 5 + 2) * 4); this.crowdP.push(x, z); o.position.set(x, .1, z); o.rotation.y = 0; o.updateMatrix(); this.crowd.setMatrixAt(n, o.matrix); if (n % 3 === 0) { this.signs.setMatrixAt(k++, o.matrix); } n++; } }
     this.crowdN = n; this.crowd.count = n; this.signs.count = k; this.crowd.instanceMatrix.needsUpdate = this.signs.instanceMatrix.needsUpdate = true; if (this.crowd.instanceColor) this.crowd.instanceColor.needsUpdate = true;
-    if (dirty) this.r.shadowMap.needsUpdate = true; this.first = false;
+    this.first = false;
   }
   private free(g: THREE.Group) { this.scene.remove(g); g.children.forEach(c => (c as THREE.Mesh).geometry.dispose()); }
   private puff(x: number, z: number) { if (this.still) return; for (let i = 0; i < 9; i++) { const m = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshStandardMaterial({ color: "#d9cbb0", transparent: true, roughness: 1 })); const a = i / 9 * 6.283; m.position.set(x + Math.sin(a) * 5, 1, z + Math.cos(a) * 5); m.userData = { a }; this.scene.add(m); this.dust.push({ m, t: 0 }); } }
@@ -153,9 +152,7 @@ export class CityView {
     if (this.dead) return; this.raf = requestAnimationFrame(this.tick); const dt = Math.min(.05, (now - this.last) / 1000 || 0); this.last = now; if (document.hidden) return; const t = this.clock += this.still ? 0 : dt;
     if (this.fly < 1) { this.fly = Math.min(1, this.fly + dt / 1.1); const k = this.fly * this.fly * (3 - 2 * this.fly), dir = this.cam.position.clone().sub(this.ctl.target).normalize(); this.ctl.target.lerpVectors(this.from, this.to, k); this.cam.position.copy(this.ctl.target).addScaledVector(dir, this.dist + (this.distTo - this.dist) * k); }
     this.ctl.target.x = THREE.MathUtils.clamp(this.ctl.target.x, -70, 70); this.ctl.target.z = THREE.MathUtils.clamp(this.ctl.target.z, -70, 70); this.ctl.update();
-    let moving = false;
-    for (const v of this.lots) if (v && v.t < 1) { moving = true; v.t = Math.min(1, v.t + dt / 1.3); if (v.old) { const k = Math.max(0, 1 - v.t * 2.6); v.old.scale.y = Math.max(.001, k); if (!k) { this.free(v.old); v.old = undefined; } } if (!v.old) { v.group.visible = true; v.group.scale.y = Math.max(.001, ease(Math.max(0, (v.t - .38) / .62))); } }
-    if (moving) this.r.shadowMap.needsUpdate = true;
+    for (const v of this.lots) if (v && v.t < 1) { v.t = Math.min(1, v.t + dt / 1.3); if (v.old) { const k = Math.max(0, 1 - v.t * 2.6); v.old.scale.y = Math.max(.001, k); if (!k) { this.free(v.old); v.old = undefined; } } if (!v.old) { v.group.visible = true; v.group.scale.y = Math.max(.001, ease(Math.max(0, (v.t - .38) / .62))); } }
     if (this.marker.visible) { const k = 1 + Math.sin(t * 4) * .04; this.marker.scale.set(k, k, 1); }
     this.river.normalMap!.offset.y = -t * .05; this.river.color.lerp(this.riverTo, .03);
     this.train.position.x = ((t * 17) % 380) - 170;
