@@ -1,5 +1,7 @@
 # Mayor for Sale
 
+**Play it: https://mayor-for-sale.vercel.app**
+
 You run Port Lenient. People walk into your office with terrible ideas and envelopes. Say yes and you get paid. Then look out of the window, because the city keeps the receipts.
 
 A satirical 3D city game for the browser. Next.js, Tailwind and Three.js. No database, no accounts, no downloaded models or sounds: every building, face and noise is made in code.
