@@ -52,7 +52,7 @@ export default function Game() {
 
   return <main className="stage select-none">
     <div ref={box} className="absolute inset-0" />
-    {noGl && <p className="absolute top-24 left-1/2 -translate-x-1/2 bg-white p-3 rounded max-w-xs text-center">Your browser has 3D turned off, so you can't see the city. The rest of the game still works.</p>}
+    {noGl && <p className="absolute top-24 inset-x-4 mx-auto min-[860px]:left-[490px] bg-white p-3 rounded max-w-xs text-center">Your browser has 3D turned off, so you can't see the city. The rest of the game still works.</p>}
     {started && s.phase !== "ending" && <div className="absolute inset-0 overflow-hidden pointer-events-none" aria-label="Districts">{DIDS.map(d => <button key={d} ref={e => { tags.current[d] = e; }} className="tag flex items-center gap-1.5 rounded bg-white/95 pl-1.5 pr-2 py-1 text-[13px] font-bold shadow-sm" onClick={() => city.current?.focus(d)} aria-label={`${DISTRICTS[d].name}, trust ${Math.round(s.districts[d].trust)}`}>
       <span className="grid place-items-center rounded-sm text-white tabular-nums min-w-6 h-5 text-[12px]" style={{ background: tone(s.districts[d].trust) }}>{Math.round(s.districts[d].trust)}</span>{DISTRICTS[d].name}</button>)}</div>}
     {started && s.phase !== "ending" && <Hud s={s} mute={mute} setMute={setMute} />}
